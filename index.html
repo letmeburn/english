@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSAS Quest: English Edition</title>
+<style>
+  :root { --bg:#1b1f3b; --panel:#262c52; --accent:#ffb703; --ok:#2ec4b6; --bad:#e63946; --text:#f1f1f1; --muted:#b8bedb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; background: radial-gradient(circle at top, #2c3366, var(--bg)); color: var(--text); min-height:100vh; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 90px; position: relative; z-index: 1; }
+  h1 { font-size: 26px; margin: 8px 0; color: var(--accent); }
+  h2 { font-size: 20px; margin: 6px 0 10px; }
+  .panel { background: var(--panel); border-radius: 14px; padding: 18px; margin: 14px 0; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  .btn { background: var(--accent); color:#1b1f3b; border:none; border-radius:10px; padding:11px 18px; font-weight:bold; cursor:pointer; font-size:15px; margin:4px 4px 4px 0; }
+  .btn:disabled { opacity:.4; cursor:not-allowed; }
+  .btn.alt { background: #4a5190; color: var(--text); }
+  .btn.ok { background: var(--ok); }
+  .hud { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:var(--panel); padding:10px 14px; border-radius:12px; margin-bottom:10px; font-size:14px; }
+  .hearts { color: var(--bad); font-size: 18px; letter-spacing: 3px; }
+  .zones { display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:12px; }
+  .zone { background: var(--panel); border-radius:14px; padding:16px; border: 2px solid transparent; }
+  .zone.locked { opacity:.45; }
+  .zone.done { border-color: var(--ok); }
+  .zone.current { border-color: var(--accent); }
+  .tag { display:inline-block; font-size:12px; background:#3d4580; border-radius:8px; padding:2px 8px; margin-right:4px; color: var(--muted); }
+  .passage { background:#1e2347; border-left: 4px solid var(--accent); padding:12px 14px; border-radius:8px; line-height:1.6; margin-bottom:12px; font-size:15px; }
+  .question { font-size:17px; line-height:1.5; white-space: pre-line; margin-bottom:12px; }
+  .opt { display:block; width:100%; text-align:left; background:#323a68; color:var(--text); border:2px solid transparent; border-radius:10px; padding:11px 14px; margin:7px 0; font-size:15px; cursor:pointer; }
+  .opt:hover { border-color: var(--muted); }
+  .opt.sel { border-color: var(--accent); background:#3f4884; }
+  .opt.right { border-color: var(--ok); background:#1f5e5a; }
+  .opt.wrong { border-color: var(--bad); background:#5a2330; }
+  .feedback { margin-top:12px; padding:10px 12px; border-radius:10px; font-size:15px; line-height:1.5; }
+  .feedback.good { background:#1f5e5a; }
+  .feedback.bad { background:#5a2330; }
+  .learn li { margin: 6px 0; line-height: 1.5; }
+  .bar { height: 10px; background:#3b4278; border-radius: 6px; overflow:hidden; margin-top:6px; }
+  .bar > div { height:100%; background: var(--ok); }
+  .footer-credit { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(15,18,40,.92); color: var(--muted); font-size: 12px; text-align:center; padding: 8px; z-index: 5; }
+  .footer-credit a { color: var(--accent); }
+  .wm-layer { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .wm-layer span { position: absolute; white-space: nowrap; font-size: 22px; font-weight: bold; color: rgba(255,255,255,.07); transform: rotate(-25deg); user-select: none; }
+  .top-wm { text-align:right; font-size:12px; color: var(--muted); margin-bottom:4px; }
+  .hidden { display:none; }
+  .timer { font-variant-numeric: tabular-nums; color: var(--accent); font-weight:bold; }
+  .res-row { display:flex; justify-content:space-between; font-size:15px; padding:6px 0; border-bottom:1px solid #3b4278; }
+
+  /* ===== Dunia / scene ===== */
+  body { background: linear-gradient(180deg, #2a6fd1 0%, #6fc3ff 52%, #b8ecc0 78%, #6cc26a 100%) fixed !important; min-height:100vh; }
+  .scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .sun { position:absolute; top:6%; right:9%; width:110px; height:110px; border-radius:50%;
+    background: radial-gradient(circle, #fff9c4 0%, #ffd23f 55%, rgba(255,210,63,0) 72%);
+    box-shadow: 0 0 80px 30px rgba(255,236,140,.45); animation: glow 5s ease-in-out infinite; }
+  @keyframes glow { 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.08);} }
+  .cloud { position:absolute; height:38px; width:130px; background:#fff; border-radius:100px; opacity:.92; animation: drift linear infinite; }
+  .cloud::before, .cloud::after { content:""; position:absolute; background:#fff; border-radius:50%; }
+  .cloud::before { width:56px; height:56px; top:-24px; left:20px; }
+  .cloud::after { width:72px; height:72px; top:-34px; left:52px; }
+  @keyframes drift { from { transform: translateX(-260px); } to { transform: translateX(110vw); } }
+  .mountains { position:absolute; left:0; bottom:0; width:100%; height:42%; }
+  .trees { position:absolute; left:0; bottom:0; width:100%; height:20%; }
+  .sound-ctrl { position: fixed; top: 10px; left: 10px; z-index: 10; display:flex; gap:6px; }
+  .sound-ctrl .btn { padding:7px 11px; font-size:12px; margin:0; }
+  .sound-ctrl .btn.alt { background: rgba(20,30,70,.85); color: var(--text); }
+
+  /* ===== Panel & UI ===== */
+  .panel, .hud, .zone { background: rgba(18, 26, 64, .84) !important; backdrop-filter: blur(6px); border: 2px solid rgba(255,255,255,.14) !important; }
+  .wrap { padding-top: 56px; }
+  .hud { border-radius: 16px; }
+  .zone { border-radius: 16px; transition: transform .15s ease; }
+  .zone:hover { transform: translateY(-3px); }
+  .zone.done { border-color: var(--ok) !important; box-shadow: 0 0 18px rgba(46,196,182,.35); }
+  .zone.current { border-color: var(--accent) !important; box-shadow: 0 0 18px rgba(255,183,3,.35); }
+  .btn { transition: transform .08s ease, box-shadow .08s ease; box-shadow: 0 5px 0 #b57c00; border-radius: 12px; }
+  .btn:not(:disabled):hover { filter: brightness(1.08); }
+  .btn:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 #b57c00; }
+  .btn.alt { box-shadow: 0 5px 0 #222a5c; }
+  .btn.ok { box-shadow: 0 5px 0 #14837a; }
+  .opt { transition: transform .12s ease, background .15s ease, border-color .15s ease; font-weight: 600; }
+  .opt:not(:disabled):hover { transform: translateX(6px); }
+  .opt.right { animation: pop .45s ease; }
+  .opt.wrong { animation: shake .45s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0);} 20%{transform:translateX(-8px);} 40%{transform:translateX(8px);} 60%{transform:translateX(-6px);} 80%{transform:translateX(6px);} }
+  @keyframes pop { 0%{transform:scale(1);} 50%{transform:scale(1.04);} 100%{transform:scale(1);} }
+  .progress { height: 12px; background: rgba(255,255,255,.18); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+  .progress > div { height:100%; background: linear-gradient(90deg, #ffd23f, #2ec4b6); transition: width .4s ease; }
+  .question { font-weight: 600; }
+  .passage { background: rgba(10,16,40,.7) !important; }
+  .feedback { animation: fadeUp .3s ease; }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(6px);} to { opacity:1; transform:none;} }
+  .hearts { text-shadow: 0 0 6px rgba(230,57,70,.5); }
+  .footer-credit { background: rgba(10,16,40,.9) !important; }
+  .wm-layer span { color: rgba(255,255,255,.13) !important; font-size: 26px !important; }
+  @media (max-width: 600px) {
+    h1 { font-size: 21px; }
+    .question { font-size: 16px; }
+    .opt { font-size: 14px; padding: 10px 12px; }
+    .sound-ctrl .btn { font-size: 11px; padding: 6px 8px; }
+  }
+
+  :root{--sky1:#2a6fd1;--sky2:#6fc3ff;--sky3:#b8ecc0;--ground:#6cc26a;--mtn1:#4e8f5b;--mtn2:#3a7a48;--mtn3:#2f6a3c;--tree:#1f4f2b;--sunA:#fff9c4;--sunB:#ffd23f;--sunGlow:rgba(255,236,140,.45);--cloud:#ffffff;--star:0;}
+  body{background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 52%,var(--sky3) 78%,var(--ground) 100%) fixed !important;}
+  .sun{background:radial-gradient(circle,var(--sunA) 0%,var(--sunB) 55%,rgba(255,210,63,0) 72%) !important;box-shadow:0 0 80px 30px var(--sunGlow) !important;}
+  .cloud,.cloud::before,.cloud::after{background:var(--cloud) !important;}
+  .stars{position:absolute;inset:0;opacity:var(--star);transition:opacity .8s;background-image:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 70% 18%,#fff,transparent),radial-gradient(2px 2px at 45% 55%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 40%,#fff,transparent),radial-gradient(2px 2px at 12% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 60% 75%,#fff,transparent);}
+  .top-wm{display:inline-block;text-align:left;background:rgba(10,16,40,.8);color:#fff !important;padding:6px 12px;border-radius:20px;font-size:13px;margin:0 0 6px;}
+  .top-wm a{color:#ffd23f !important;text-decoration:underline;}
+  .top-wm{display:block;width:fit-content;margin-left:auto;text-align:right;}
+  .sm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;}
+  .sm-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;font-size:14px;}
+  .sm-row input[type=range]{flex:1;}
+  .sm-row b{min-width:48px;text-align:right;color:var(--accent);}
+  select{padding:6px;border-radius:8px;border:none;font-size:14px;}
+  .layer{background:#1e2347;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  html{-webkit-text-size-adjust:100%;}
+  button,.opt,.zone{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+  .opt{min-height:48px;}
+  .btn{min-height:42px;}
+  .footer-credit{padding-bottom:calc(10px + env(safe-area-inset-bottom));}
+  @media (min-width: 900px) { .wrap{max-width:960px;} .question{font-size:19px;} .opt{font-size:16px;} }
+
+  .layerEd{background:#1e2347;border-radius:10px;padding:10px;margin:8px 0;}
+  .layerHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+  .fld{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px;}
+  .fld input,.fld select{padding:7px;border-radius:8px;border:none;font-size:14px;width:100%;}
+  .btn.sm{padding:6px 10px;font-size:12px;min-height:0;box-shadow:none;}
+  @media (max-width:600px){ .grid2{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<div class="scene" aria-hidden="true">
+  <div class="stars"></div>
+  <div class="sun"></div>
+  <div class="cloud" style="top:12%;animation-duration:70s;"></div>
+  <div class="cloud" style="top:24%;animation-duration:95s;animation-delay:-40s;transform:scale(.7);"></div>
+  <div class="cloud" style="top:8%;animation-duration:120s;animation-delay:-70s;transform:scale(.55);"></div>
+  <svg class="mountains" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path style="fill:var(--mtn1)" d="M0,220 L140,120 L260,200 L400,90 L560,210 L700,110 L860,200 L1000,95 L1160,205 L1300,120 L1440,200 L1440,320 L0,320 Z"/>
+    <path style="fill:var(--mtn2)" d="M0,260 L180,190 L330,250 L520,180 L700,260 L880,190 L1060,250 L1240,185 L1440,255 L1440,320 L0,320 Z"/>
+    <path style="fill:var(--mtn3)" d="M0,300 L200,270 L460,300 L720,268 L980,300 L1220,272 L1440,298 L1440,320 L0,320 Z"/>
+  </svg>
+  <svg class="trees" viewBox="0 0 1440 120" preserveAspectRatio="none">
+    <path style="fill:var(--tree)" d="M0,120 L0,90 Q20,40 40,90 Q60,30 80,90 L100,120 Z M300,120 L300,80 Q320,30 340,80 Q360,20 380,80 L400,120 Z M900,120 L900,85 Q920,35 940,85 Q960,25 980,85 L1000,120 Z M1300,120 L1300,80 Q1320,30 1340,80 Q1360,20 1380,80 L1400,120 Z"/>
+  </svg>
+</div>
+<div class="sound-ctrl">
+  <button class="btn alt" id="muteBtn" onclick="toggleMusic()">Musik: Off</button>
+  <button class="btn alt" id="sfxBtn" onclick="toggleSfx()">SFX: On</button>
+</div>
+<div class="wm-layer" id="wmLayer"></div>
+
+<div class="wrap">
+  <div class="top-wm"><a href="https://vinwithcode.id" target="_blank" rel="noopener" style="color:inherit">vinwithcode.id</a> | <a href="https://whatsapp.com/channel/0029Vb8nTPhBlHpi02aUvd2k" target="_blank" rel="noopener" style="color:inherit">Channel WA</a></div>
+
+  <!-- START -->
+  <div id="scrStart">
+    <h1>PSAS Quest: English Edition</h1>
+    <div class="panel">
+      <p>Game belajar Bahasa Inggris Kelas XI untuk persiapan PSAS, SMKN 10 Semarang. Selesaikan 6 zona materi, lalu hadapi Boss Ujian Tiruan 50 soal.</p>
+      <p>Ketik nama kamu:</p>
+      <input id="nameInput" maxlength="20" placeholder="Nama kamu" style="padding:10px;border-radius:8px;border:none;width:100%;font-size:15px;">
+      <p style="margin-top:12px;"><button class="btn" onclick="startGame()">Mulai Petualangan</button></p>
+      <p style="font-size:13px;color:var(--muted);">Soal dan materi ini adalah PERKIRAAN dari A.B.W berdasarkan kisi-kisi. Jika tidak mirip dengan soal asli, mohon jangan disalahkan.</p>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div id="scrMap" class="hidden">
+    <div class="hud"><span id="hudName"></span><span>XP: <b id="hudXp">0</b></span></div>
+    <h2>Peta Petualangan</h2>
+    <div class="zones" id="zoneGrid"></div>
+  </div>
+
+  <!-- LEARN -->
+  <div id="scrLearn" class="hidden">
+    <div class="hud"><span id="learnTitle"></span></div>
+    <div class="panel learn" id="learnBody"></div>
+    <button class="btn" onclick="startBattle()">Mulai Battle</button>
+    <button class="btn alt" onclick="showMap()">Kembali ke Peta</button>
+  </div>
+
+  <!-- BATTLE -->
+  <div id="scrBattle" class="hidden">
+    <div class="hud">
+      <span id="battleTitle"></span>
+      <span class="hearts" id="hearts"></span>
+      <span id="qCount"></span>
+      <span id="timerBox" class="timer hidden"></span>
+      <button class="btn alt" onclick="exitBattle()" style="padding:6px 12px;font-size:12px;min-height:0;">Keluar</button>
+    </div>
+    <div class="progress"><div id="progFill" style="width:0%"></div></div>
+    <div class="panel" id="qBox"></div>
+    <div id="fbBox"></div>
+    <button class="btn ok hidden" id="checkBtn" onclick="checkAnswer()">Cek Jawaban</button>
+    <button class="btn hidden" id="nextBtn" onclick="nextQuestion()">Lanjut</button>
+  </div>
+
+  <!-- SOUND MAKER -->
+  <div id="scrSound" class="hidden">
+    <div class="hud"><span>Sound Effect Maker</span><button class="btn alt" onclick="showMap()">Kembali</button></div>
+    <div class="panel">
+      <h2>Preset Efek</h2>
+      <div class="sm-grid" id="presetGrid"></div>
+    </div>
+    <div class="panel">
+      <h2>Buat Efek Sendiri</h2>
+      <div class="sm-row"><span>Gelombang</span><select id="pType"><option>sine</option><option>square</option><option>triangle</option><option>sawtooth</option><option value="noise">noise (desis)</option></select></div>
+      <div class="sm-row"><span>Nada awal (Hz)</span><input type="range" id="pF1" min="60" max="2000" value="660"><b id="vF1">660</b></div>
+      <div class="sm-row"><span>Nada akhir (Hz)</span><input type="range" id="pF2" min="60" max="2000" value="330"><b id="vF2">330</b></div>
+      <div class="sm-row"><span>Durasi (detik)</span><input type="range" id="pDur" min="0.03" max="2" step="0.01" value="0.25"><b id="vDur">0.25</b></div>
+      <div class="sm-row"><span>Attack</span><input type="range" id="pAtk" min="0.001" max="0.3" step="0.001" value="0.01"><b id="vAtk">0.01</b></div>
+      <div class="sm-row"><span>Volume</span><input type="range" id="pVol" min="0" max="1" step="0.01" value="0.4"><b id="vVol">0.4</b></div>
+      <div class="sm-row"><span>Campur desis</span><input type="range" id="pNoise" min="0" max="1" step="0.01" value="0"><b id="vNoise">0</b></div>
+      <div class="sm-row"><span>Filter (Hz)</span><input type="range" id="pCut" min="200" max="8000" step="10" value="3000"><b id="vCut">3000</b></div>
+      <div class="sm-row"><span>Jeda (detik)</span><input type="range" id="pDelay" min="0" max="1" step="0.01" value="0"><b id="vDelay">0</b></div>
+      <p>
+        <button class="btn" onclick="smPlayCurrent()">Dengar</button>
+        <button class="btn alt" onclick="smAdd()">Tambah ke Efek</button>
+        <button class="btn ok" onclick="smPlayLayers()">Mainkan Efek</button>
+        <button class="btn alt" onclick="smClear()">Kosongkan</button>
+      </p>
+      <h2>Lapisan Efek</h2>
+      <div id="layerList"><p style="color:var(--muted)">Belum ada lapisan.</p></div>
+      <h2>Pengaturan (JSON)</h2>
+      <textarea id="jsonOut" rows="6" style="width:100%;border-radius:8px;font-size:12px;"></textarea>
+      <p><button class="btn alt" onclick="smCopy()">Salin JSON</button></p>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="scrResult" class="hidden">
+    <h1 id="resTitle"></h1>
+    <div class="panel" id="resBody"></div>
+    <button class="btn" onclick="showMap()">Kembali ke Peta</button>
+  </div>
+</div>
+
+<div class="footer-credit">
+  Dibuat oleh A.B.W | <a href="https://vinwithcode.id" target="_blank" rel="noopener">vinwithcode.id</a> | <a href="https://whatsapp.com/channel/0029Vb8nTPhBlHpi02aUvd2k" target="_blank" rel="noopener">Channel WhatsApp</a><br>
+  Soal perkiraan, bukan soal asli PSAS. Boleh dibagikan dengan mencantumkan kredit.
+</div>
+
+<script>
+/* ========== PASSAGES ========== */
+const PASS = {
+  p1: "Tegalalang Rice Terrace lies in Ubud, Bali. Its green steps climb the hillside like giant stairs. Farmers still work here every day, and the sound of flowing water fills the valley. Visitors often arrive early to enjoy the soft morning light.",
+  p2: "The night market glows with warm yellow lights. The smell of grilled satay drifts through the crowded lanes, and the sound of laughter mixes with music. Vendors call out their prices in cheerful voices.",
+  p3: "Ready for the weekend! Our café opens at 7 a.m. Come early, the fresh bread is waiting for you!",
+  p4: "Salute to Pak Joko! He has fished for 30 years. Every dawn, he checks his nets, even when the sea is rough. He never gives up. He also shares his catch with neighbors who need food.",
+  p5: "Mangrove forests protect coastlines from strong waves. They are also home to crabs, fish, and many birds. In recent decades, many mangrove areas have been cleared for fish ponds and hotels. When the forests disappear, coastal villages face flooding more often. Community groups now plant mangroves each year to restore these forests."
+};
+
+/* ========== ZONES (materi + ringkasan) ========== */
+const ZONES = [
+  { id:"opini", name:"Zona 1: Expressing Opinions", count:"10 soal", learn:[
+    "Tanya pendapat: What do you think about ...? / Do you think ...?",
+    "Nyatakan pendapat: In my opinion, ... / I think that ...",
+    "Setuju: I agree with you. / You're right. / Exactly.",
+    "Setuju sebagian: I see your point, but ... / I agree to some extent, however ...",
+    "Tidak setuju sopan: I don't think so, because ... (hindari You're wrong!)",
+    "Kata but / however = tanda pertentangan. Penutur yang setuju sebagian tetap mempertahankan pendapatnya."
+  ]},
+  { id:"membaca", name:"Zona 2: Membaca Teks & Multimodal", count:"18 soal", learn:[
+    "Skimming: baca cepat untuk gagasan utama. Scanning: cari informasi rinci. Inference: simpulkan yang tersirat.",
+    "Teks deskriptif: general statement, description, closing.",
+    "Caption media sosial: perhatikan kata ajakan (come, join) untuk tahu tujuan penulis.",
+    "Visual imagery: kata yang menyasar indra. Penglihatan (golden), pendengaran (sound), penciuman (smell).",
+    "NOT mentioned: cocokkan tiap pilihan dengan teks. Yang tidak ada di teks adalah jawabannya.",
+    "PGK: nilai setiap pilihan satu per satu."
+  ]},
+  { id:"urutan", name:"Zona 3: Adjective Order", count:"3 soal", learn:[
+    "Urutan: Opinion → Size → Age → Shape → Color → Origin → Material → Purpose → Noun.",
+    "Contoh: a beautiful old round wooden table.",
+    "Contoh: a small red Italian car.",
+    "Cara cepat: tanya dulu apakah kata itu penilaian (opini), lalu ukuran, usia, bentuk, warna, asal, bahan, tujuan."
+  ]},
+  { id:"klausa", name:"Zona 4: Adjective Clause & Phrase", count:"7 soal", learn:[
+    "who = orang, which/that = benda, whose = kepemilikan, where = tempat, when = waktu.",
+    "Contoh: The man who called me is my teacher. The boy whose father is a doctor is my friend.",
+    "Jangan pakai kata ganti ulang setelah relative pronoun: salah 'The book which I read it', benar 'The book which I read'.",
+    "Adjective phrase: full of energy, famous for its food, interested in music."
+  ]},
+  { id:"simple", name:"Zona 5: Simple Present Tense", count:"6 soal", learn:[
+    "Positif: I/you/we/they + verb. He/she/it + verb-s/-es. Contoh: She goes to school.",
+    "Negatif: don't / doesn't. Contoh: He doesn't like tea.",
+    "Tanya: Do/Does + subjek + verb. Contoh: Does she play piano?",
+    "Setelah doesn't, verb kembali ke bentuk dasar: She doesn't go (bukan goes).",
+    "Fungsi: kebiasaan, fakta umum, jadwal."
+  ]},
+  { id:"penghubung", name:"Zona 6: Conjunction & Transisi", count:"6 soal", learn:[
+    "because + kalimat lengkap. because of / due to + kata benda.",
+    "after + kalimat atau kata benda (urutan waktu).",
+    "so = akibat. Jangan pakai because dan so bersamaan.",
+    "however / but = pertentangan. As a result / therefore = akibat di kalimat baru."
+  ]}
+];
+
+/* ========== QUESTIONS (50 sesuai kisi-kisi) ========== */
+// type: "PG" (satu jawaban) atau "PGK" (lebih dari satu). ans: index jawaban benar.
+const Q = [
+  // Zona 1: opini (10)
+  {z:"opini", n:1, lv:"HOTS", t:"PG", q:"Rian: \"We should use electric cars to reduce pollution.\"\nSari: \"I agree that pollution is serious, but electric cars are too expensive for most people.\"\nWhat is Sari's attitude?", o:["She fully agrees with Rian and has no doubts.", "She partly agrees and keeps her own opinion.", "She fully disagrees and quickly changes the topic.", "She does not have any opinion about it at all."], ans:[1], fb:"Sari setuju bahwa polusi serius, tetapi tetap menyatakan pendapatnya tentang harga mobil listrik."},
+  {z:"opini", n:4, lv:"LOTS", t:"PG", q:"Which sentence asks for someone's preference?", o:["Which do you prefer, tea or coffee?", "Do you want tea or coffee right now?", "What kind of tea is this one, exactly?", "You prefer tea over coffee, right?"], ans:[0], fb:"Pola Which do you prefer ... dipakai untuk menanyakan pilihan."},
+  {z:"opini", n:5, lv:"LOTS", t:"PG", q:"Which sentence asks for someone's opinion?", o:["Do you think this idea is good for the class?", "Is this idea good for everyone in the class?", "This idea is good for everyone in the class.", "What is the cost of this idea for the class?"], ans:[0], fb:"Do you think ...? adalah pola untuk menanyakan pendapat."},
+  {z:"opini", n:6, lv:"MOTS", t:"PG", q:"Dina: \"Should we open the café on Sunday?\"\nEko: \"___, because many families come on Sunday.\"", o:["In my opinion, we should open on Sunday.", "Yes, I am hungry and I want to eat now.", "Please pass me the salt on the table now.", "Where is the nearest bathroom in this café?"], ans:[0], fb:"Jawaban yang menyatakan pendapat dengan alasan adalah In my opinion."},
+  {z:"opini", n:7, lv:"HOTS", t:"PG", q:"Tia: \"Students should wear uniforms.\"\nYoga: \"I don't think so, because uniforms limit creativity.\"\nLia: \"I agree with Yoga, though uniforms also save time in the morning.\"\nWhich statement is correct?", o:["Tia and Yoga agree with each other on this topic.", "Yoga disagrees, saying uniforms limit creativity.", "Lia completely agrees with Tia about the new rule.", "Lia completely disagrees with Yoga about the topic."], ans:[1], fb:"Yoga tidak setuju dan memberi alasan. Lia setuju dengan Yoga tapi menyebut sisi lain."},
+  {z:"opini", n:18, lv:"HOTS", t:"PG", q:"Rani: \"I think online shopping is more convenient than shopping at the market.\"\nWhich response is the best?", o:["Whatever, I do not care about this topic, so let's stop talking now.", "I see your point, but I prefer the market since I can check products.", "No, online shopping is never convenient, and I will never use it.", "I don't know, I haven't thought about it, and I'm not sure what to say."], ans:[1], fb:"Tanggapan terbaik menyatakan pendapat pribadi disertai alasan yang jelas."},
+  {z:"opini", n:22, lv:"HOTS", t:"PG", q:"In a group discussion, which way of disagreeing is the most polite?", o:["You're completely wrong, and your idea is simply useless for this project.", "I see your point, but I'm not sure that will work because the budget is small.", "That's a nonsense idea, and nobody in this group would ever support it.", "Stop talking about it now, because nobody here wants to hear your idea."], ans:[2], fb:"Ungkapan yang paling santun mengakui pendapat lawan lalu menjelaskan alasan."},
+  {z:"opini", n:25, lv:"HOTS", t:"PG", q:"Ayu: \"You should take a break before the exam.\"\nDimas: \"That's a good idea, but I need to finish this chapter first.\"\nWhat is Dimas's attitude toward Ayu's advice?", o:["He rejects the advice completely and will not consider it.", "He accepts the advice in principle but postpones it.", "He ignores the advice and keeps doing his own work.", "He asks Ayu to repeat it because he did not hear well."], ans:[1], fb:"Dimas setuju dengan sarannya, tetapi menundanya."},
+  {z:"opini", n:26, lv:"HOTS", t:"PG", q:"Rendi: \"The movie was long.\"\nSinta: \"It was long, but the ending was amazing.\"\nWhat is the function of 'but' in Sinta's response?", o:["It adds another idea that is similar to the first one.", "It shows contrast between a negative and a positive opinion.", "It shows the result of the movie being long and boring.", "It shows the time order of the two events in the story."], ans:[1], fb:"But menandakan pertentangan: film panjang (negatif) tapi akhirnya bagus (positif)."},
+  {z:"opini", n:35, lv:"MOTS", t:"PGK", q:"Ana: \"The new library is very useful.\"\nBudi: \"___\"\nWhich expressions can complete Budi's reply to show agreement? (lebih dari satu jawaban)", o:["I agree with you, the library is really useful.", "You're right, the new library is very useful indeed.", "I don't think so, the library is not useful at all.", "Exactly, the new library helps students a lot."], ans:[0,1,3], fb:"I don't think so menyatakan ketidaksetujuan, jadi tidak termasuk."},
+
+  // Zona 2: membaca (18)
+  {z:"membaca", n:11, lv:"HOTS", t:"PG", p:"p1", q:"What is the author's purpose in the text?", o:["To describe the beauty and atmosphere of a place", "To sell tour tickets to the visitors there", "To argue about the farming method used there", "To warn visitors about the crowded hot weather"], ans:[0], fb:"Teks menggambarkan keindahan dan suasana tempat."},
+  {z:"membaca", n:12, lv:"LOTS", t:"PG", p:"p1", q:"Where is Tegalalang Rice Terrace located?", o:["Ubud, Bali, Indonesia", "Yogyakarta, Central Java", "Lombok, West Nusa Tenggara", "Bandung, West Java"], ans:[0], fb:"Teks menyebut Ubud, Bali."},
+  {z:"membaca", n:13, lv:"LOTS", t:"PG", p:"p1", q:"The word 'climb' is closest in meaning to ...", o:["go up slowly", "fall down", "shrink in size", "close the gap"], ans:[0], fb:"Climb berarti naik, sinonimnya rise."},
+  {z:"membaca", n:33, lv:"LOTS", t:"PGK", p:"p2", q:"Which words have a similar meaning to 'crowded' as used in the text? (lebih dari satu jawaban)", o:["packed with people", "empty of people", "quiet and calm", "busy with people"], ans:[0,3], fb:"Crowded berarti ramai, sinonimnya packed dan busy."},
+  {z:"membaca", n:36, lv:"HOTS", t:"PGK", p:"p2", q:"Which phrases use sensory imagery? (lebih dari satu jawaban)", o:["glows with warm yellow lights", "the smell of grilled satay drifts", "vendors call out their prices", "the sound of laughter fills the air"], ans:[0,1,3], fb:"Penglihatan, penciuman, dan pendengaran termasuk citraan visual."},
+  {z:"membaca", n:47, lv:"LOTS", t:"PGK", p:"p2", q:"Which words have a similar meaning to 'cheerful' as used in the text? (lebih dari satu jawaban)", o:["happy and full of smiles", "sad and quite lonely", "joyful and full of energy", "angry and full of complaints"], ans:[0,2], fb:"Cheerful berarti ceria, sinonimnya happy dan joyful."},
+  {z:"membaca", n:31, lv:"HOTS", t:"PGK", p:"p3", q:"Which words show the writer's effort to persuade readers to visit the café? (lebih dari satu jawaban)", o:["Ready for the weekend trip with us", "The café opens at 7 a.m. every day", "Come early to get the best seats", "fresh bread is waiting for you"], ans:[2,3], fb:"Come early dan the fresh bread is waiting adalah ajakan."},
+  {z:"membaca", n:34, lv:"HOTS", t:"PGK", p:"p3", q:"Which information can be concluded from the caption? (lebih dari satu jawaban)", o:["The café may be busy early in the morning.", "The café is closed on weekends for the staff.", "The café only sells cold drinks to customers.", "Customers can get fresh bread in the morning."], ans:[0,3], fb:"Ajakan datang pagi dan roti segar menunjukkan kesimpulan itu."},
+  {z:"membaca", n:32, lv:"HOTS", t:"PGK", p:"p4", q:"What does the caption suggest about Pak Joko? (lebih dari satu jawaban)", o:["He is a persistent and patient man.", "He is a rich man who owns many cars.", "Fishing is hard work and needs patience.", "He is often sick from the cold sea."], ans:[0,2], fb:"Never gives up menunjukkan kegigihan. Memeriksa jaring saat laut berombak menunjukkan kerja keras."},
+  {z:"membaca", n:45, lv:"HOTS", t:"PGK", p:"p4", q:"Which traits describe Pak Joko? (lebih dari satu jawaban)", o:["Hardworking and diligent every day", "Lazy and rarely does his work", "Generous and kind to his neighbors", "Careless about his fishing nets"], ans:[0,2], fb:"Ia rajin bekerja dan dermawan karena membagi hasil tangkapannya."},
+  {z:"membaca", n:39, lv:"LOTS", t:"PGK", p:"p5", q:"Which statements are true according to the text? (lebih dari satu jawaban)", o:["Mangroves protect coastlines from strong waves.", "Mangroves grow only in dry desert areas.", "Crabs and fish live inside mangrove forests.", "Mangroves have never been cleared by people."], ans:[0,2], fb:"Teks menyebut perlindungan dari ombak dan hewan yang hidup di mangrove."},
+  {z:"membaca", n:40, lv:"LOTS", t:"PGK", p:"p5", q:"Which information is NOT mentioned in the text? (lebih dari satu jawaban)", o:["The price of fish in local markets today", "Government funding for mangrove projects", "Birds that are living in mangrove forests", "Flooding that happens in coastal villages"], ans:[0,1], fb:"Harga ikan dan dana pemerintah tidak disebut dalam teks."},
+  {z:"membaca", n:41, lv:"LOTS", t:"PGK", p:"p5", q:"Which information can be found in the text? (lebih dari satu jawaban)", o:["Why many mangrove areas were cleared", "How many mangrove species currently exist", "What community groups do each year", "How tall mangrove trees usually grow here"], ans:[0,2], fb:"Teks menyebut alasan pembukaan lahan dan kegiatan penanaman tiap tahun."},
+  {z:"membaca", n:42, lv:"HOTS", t:"PGK", p:"p5", q:"Which conclusions about clearing mangrove forests can be drawn from the text? (lebih dari satu jawaban)", o:["Coastal villages may flood more often.", "Crabs and fish may gain more new homes.", "Coastlines become stronger against waves.", "Birds may lose their places to live."], ans:[0,3], fb:"Hutan yang hilang membuat banjir lebih sering dan mengurangi tempat tinggal burung."},
+  {z:"membaca", n:46, lv:"HOTS", t:"PGK", p:"p5", q:"The author ends the text with the sentence about community groups planting mangroves. Why? (lebih dari satu jawaban)", o:["To show that action is being taken", "To encourage readers to join these efforts", "To describe the fish ponds in detail", "To criticize the government for its policy"], ans:[0,1], fb:"Penutup menunjukkan aksi nyata dan mengajak pembaca ikut."},
+  {z:"membaca", n:48, lv:"HOTS", t:"PGK", p:"p5", q:"Which details best support the idea that mangroves are important? (lebih dari satu jawaban)", o:["They are home to crabs and birds.", "Mangrove trees are green and very healthy.", "Fish ponds need a lot of salt water.", "They protect coastlines from strong waves."], ans:[0,3], fb:"Detail yang mendukung pentingnya mangrove adalah habitat hewan dan perlindungan pantai."},
+  {z:"membaca", n:49, lv:"HOTS", t:"PGK", p:"p5", q:"Which conclusions can be inferred from the text? (lebih dari satu jawaban)", o:["Villages near cleared mangroves may face floods.", "Coastal communities may rely on mangroves for protection.", "Fish ponds may protect the coastlines quite well today.", "Restoring mangroves takes no effort or money at all."], ans:[0,1], fb:"Kesimpulan dari petunjuk teks, bukan kalimat yang tertulis langsung."},
+  {z:"membaca", n:50, lv:"HOTS", t:"PGK", p:"p5", q:"Which statements are supporting details rather than the main idea? (lebih dari satu jawaban)", o:["Mangrove forests protect coastlines from strong waves.", "Mangrove forests need protection from people.", "Crabs, fish, and birds live in mangroves.", "Community groups plant mangroves each year."], ans:[0,2,3], fb:"Mangrove perlu dilindungi adalah gagasan utama. Lainnya adalah detail pendukung."},
+
+  // Zona 3: urutan (3)
+  {z:"urutan", n:2, lv:"MOTS", t:"PG", q:"Mira: \"Look at that ___ bag! It's perfect for school.\"", o:["blue small leather","small blue leather","leather small blue","small leather blue"], ans:[1], fb:"Urutan: size (small), color (blue), material (leather)."},
+  {z:"urutan", n:3, lv:"HOTS", t:"PG", q:"Which phrase has the wrong adjective order?", o:["a wooden old chair","an old wooden chair","a big red ball","a tiny round box"], ans:[0], fb:"Age (old) harus sebelum material (wooden): an old wooden chair."},
+  {z:"urutan", n:43, lv:"HOTS", t:"PGK", q:"Which statements about adjective order are correct? (lebih dari satu jawaban)", o:["Opinion adjectives come before size adjectives.","Age adjectives come before shape adjectives.","Material adjectives come before color adjectives.","Origin adjectives come before material adjectives."], ans:[0,1,3], fb:"Material datang setelah color, bukan sebelumnya."},
+
+  // Zona 4: klausa (7)
+  {z:"klausa", n:8, lv:"MOTS", t:"PG", q:"Dina: \"I met a boy ___ dog won the competition.\"", o:["who","whose","which","where"], ans:[1], fb:"Whose menunjukkan kepemilikan: anjing milik si anak."},
+  {z:"klausa", n:9, lv:"MOTS", t:"PG", q:"This is the market ___ we bought the fruits.", o:["who","where","whose","which"], ans:[1], fb:"Where dipakai untuk tempat."},
+  {z:"klausa", n:10, lv:"MOTS", t:"PG", q:"Combine the sentences: \"The woman is my aunt. She lives in Solo.\"", o:["The woman who lives in Solo is my aunt.","The woman lives in Solo who is my aunt.","The woman whose lives in Solo is my aunt.","The woman where lives in Solo is my aunt."], ans:[0], fb:"Who untuk orang, lalu lives mengikuti who."},
+  {z:"klausa", n:23, lv:"HOTS", t:"PG", q:"Why is this sentence wrong? \"The girl where lives next door is kind.\"", o:["Where is used for places, not for people.", "Girl should be followed by the word whose.", "Lives should be changed to the word live.", "Is should be changed to the word are."], ans:[0], fb:"Where untuk tempat, untuk orang gunakan who."},
+  {z:"klausa", n:24, lv:"LOTS", t:"PG", q:"Which is an adjective phrase?", o:["famous for its beautiful beaches", "runs very fast along the beach", "in the early morning at the beach", "the big old house by the beach"], ans:[0], fb:"Famous for its beaches berfungsi sebagai sifat."},
+  {z:"klausa", n:38, lv:"MOTS", t:"PGK", q:"Which sentences use 'where' correctly? (lebih dari satu jawaban)", o:["This is the hospital where my mother works.", "This is the day where we first met.", "The park where we play is very big.", "I know the town whose I live in now."], ans:[0,2], fb:"Where untuk tempat. Hospital dan park adalah tempat, day bukan."},
+  {z:"klausa", n:44, lv:"HOTS", t:"PGK", q:"Which corrections are correct? (lebih dari satu jawaban)\nSentence 1: \"The man whom lives there is my uncle.\"\nSentence 2: \"The book where I read was good.\"", o:["Sentence 1 → \"The man who lives there is my uncle.\"","Sentence 2 → \"The book which I read was good.\"","Sentence 2 → \"The book where I read was good.\"","Sentence 1 → \"The man whose lives there is my uncle.\""], ans:[0,1], fb:"Buku adalah benda, jadi which atau that."},
+
+  // Zona 5: simple present (6)
+  {z:"simple", n:14, lv:"MOTS", t:"PG", q:"Every Sunday, my father ___ the car.", o:["wash","washes","washing","washed"], ans:[1], fb:"Subjek my father memakai verb-s."},
+  {z:"simple", n:15, lv:"HOTS", t:"PG", q:"\"The bus leaves at 6 every morning.\" What function does this sentence show?", o:["A future plan for the trip", "A schedule or daily routine", "A past action in the story", "An ability to do something"], ans:[1], fb:"Kata every morning menunjukkan jadwal rutin."},
+  {z:"simple", n:19, lv:"MOTS", t:"PG", q:"She ___ to the gym after school.", o:["go","goes","going","is go"], ans:[1], fb:"She memakai verb-s: goes."},
+  {z:"simple", n:20, lv:"MOTS", t:"PG", q:"We ___ eat meat.", o:["doesn't","don't","isn't","not"], ans:[1], fb:"Subjek we memakai don't."},
+  {z:"simple", n:21, lv:"HOTS", t:"PG", q:"Ibu: \"My brother doesn't likes spicy food.\" Which part is wrong?", o:["doesn't should be don't.","likes should be like.","spicy should be spice.","food should be foods."], ans:[1], fb:"Setelah doesn't, verb kembali ke bentuk dasar: like."},
+  {z:"simple", n:37, lv:"MOTS", t:"PGK", q:"Which sentences are correct? (lebih dari satu jawaban)", o:["The students study hard every day.", "He don't live near the station.", "My sister works in a hospital.", "Ana doesn't like coffee at all."], ans:[0,2,3], fb:"He memakai doesn't, bukan don't."},
+
+  // Zona 6: penghubung (6)
+  {z:"penghubung", n:16, lv:"MOTS", t:"PG", q:"I was tired ___ I worked all day.", o:["because","because of","due to","after"], ans:[0], fb:"Because diikuti kalimat lengkap."},
+  {z:"penghubung", n:17, lv:"MOTS", t:"PG", q:"___ the class ends, we will go home.", o:["After","Because","So","However"], ans:[0], fb:"After menyatakan urutan waktu."},
+  {z:"penghubung", n:27, lv:"HOTS", t:"PG", q:"The river flooded ___ the heavy rain. ___, many houses were damaged.", o:["because of / As a result", "after the rain / However", "so / Because of the wind", "because / But the team"], ans:[0], fb:"Because of diikuti kata benda, dan As a result menunjukkan akibat."},
+  {z:"penghubung", n:28, lv:"MOTS", t:"PG", q:"The match was canceled ___ the storm.", o:["due to","because","so","after"], ans:[0], fb:"Due to diikuti kata benda (the storm)."},
+  {z:"penghubung", n:29, lv:"HOTS", t:"PG", q:"Which correction is correct? \"Because it was raining, so we stayed at home.\"", o:["Because it was raining, we stayed at home.","Because of it was raining, we stayed at home.","It was raining because, so we stayed at home.","After it was raining, so we stayed at home."], ans:[0], fb:"Because dan so tidak dipakai bersamaan."},
+  {z:"penghubung", n:30, lv:"MOTS", t:"PG", q:"It was cold, ___ we wore jackets.", o:["so","because","after","because of"], ans:[0], fb:"So menyatakan akibat."}
+];
+Q.sort((a,b)=>a.n-b.n);
+
+/* ========== STATE ========== */
+let S = { name:"", xp:0, done:{}, mode:"", zone:null, list:[], idx:0, hearts:3, score:{ok:0,total:0}, answers:[], selected:[], checked:false, timer:null, endAt:0 };
+const LVS = ["LOTS","MOTS","HOTS"];
+
+function $(id){ return document.getElementById(id); }
+function show(id){ ["scrStart","scrMap","scrLearn","scrBattle","scrResult","scrSound"].forEach(s => $(s).classList.add("hidden")); $(id).classList.remove("hidden"); window.scrollTo(0,0); }
+
+/* Watermark grid */
+(function buildWm(){
+  const layer = $("wmLayer");
+  for (let i=0;i<0;i++){
+    const s = document.createElement("span");
+    s.textContent = "vinwithcode.id";
+    s.style.left = ((i%5)*22 - 5) + "%";
+    s.style.top = (Math.floor(i/5)*12) + "%";
+    layer.appendChild(s);
+  }
+})();
+
+function startGame(){
+  const n = $("nameInput").value.trim();
+  if(!n){ alert("Isi nama dulu ya."); return; }
+  S.name = n;
+  $("hudName").textContent = "Pemain: " + n;
+  showMap();
+}
+
+function zoneQuestions(zid){ return Q.filter(x => x.z === zid); }
+
+function showMap(){
+  $("hudXp").textContent = S.xp;
+  $("hudName").textContent = "Pemain: " + S.name;
+  const grid = $("zoneGrid");
+  grid.innerHTML = "";
+  let firstOpen = null;
+  ZONES.forEach((z,i) => {
+    const unlocked = i === 0 || S.done[ZONES[i-1].id];
+    const done = !!S.done[z.id];
+    if(unlocked && !done && firstOpen === null) firstOpen = z.id;
+    const div = document.createElement("div");
+    div.className = "zone " + (done ? "done" : unlocked ? "current" : "locked");
+    div.innerHTML = `<h2>${z.name}</h2><p><span class="tag">${z.count}</span>${done ? '<span class="tag">Selesai</span>' : ''}</p>`;
+    if(unlocked) {
+      const btn = document.createElement("button");
+      btn.className = "btn";
+      btn.textContent = done ? "Ulangi Zona" : "Masuk Zona";
+      btn.onclick = () => openZone(z.id);
+      div.appendChild(btn);
+    } else {
+      div.innerHTML += "<p style='color:var(--muted);font-size:13px;'>Selesaikan zona sebelumnya untuk membuka.</p>";
+    }
+    grid.appendChild(div);
+  });
+  const allDone = ZONES.every(z => S.done[z.id]);
+  const bc = document.createElement("div");
+  bc.className = "zone " + (allDone ? "current" : "locked");
+  bc.innerHTML = '<h2>Boss: Ujian Tiruan</h2><p><span class="tag">50 soal</span><span class="tag">90 menit</span></p>' +
+    (allDone ? '' : '<p style="color:var(--muted);font-size:13px;">Selesaikan 6 zona untuk membuka.</p>');
+  const bb = document.createElement("button");
+  bb.className = "btn"; bb.textContent = "Mulai Boss"; bb.disabled = !allDone; bb.onclick = startBoss;
+  bc.appendChild(bb); grid.appendChild(bc);
+  show("scrMap");
+}
+
+function openZone(zid){
+  const z = ZONES.find(x => x.id === zid);
+  S.zone = zid;
+  $("learnTitle").textContent = z.name;
+  $("learnBody").innerHTML = "<h2>Ringkasan Materi</h2><ul>" + z.learn.map(l => `<li>${l}</li>`).join("") + "</ul><p style='color:var(--muted);font-size:13px;'>Soal di zona ini diambil dari kisi-kisi. Nyawa 3. Lulus jika tidak kehabisan nyawa dan menyelesaikan semua soal.</p>";
+  show("scrLearn");
+}
+
+function startBattle(){
+  S.mode = "zone";
+  S.list = zoneQuestions(S.zone);
+  S.idx = 0; S.hearts = 3; S.answers = []; S.score = {ok:0,total:0};
+  S.timer = null;
+  $("battleTitle").textContent = ZONES.find(x=>x.id===S.zone).name;
+  $("timerBox").classList.add("hidden");
+  show("scrBattle");
+  renderQ();
+}
+
+function startBoss(){
+  S.mode = "boss";
+  S.zone = "boss";
+  S.list = Q.slice();
+  S.idx = 0; S.hearts = 99; S.answers = []; S.score = {ok:0,total:0};
+  $("battleTitle").textContent = "Boss: Ujian Tiruan 50 Soal";
+  $("timerBox").classList.remove("hidden");
+  S.endAt = Date.now() + 90*60*1000;
+  clearInterval(S.timer);
+  S.timer = setInterval(tick, 1000);
+  tick();
+  show("scrBattle");
+  renderQ();
+}
+
+function tick(){
+  const left = Math.max(0, S.endAt - Date.now());
+  const m = Math.floor(left/60000), s = Math.floor((left%60000)/1000);
+  $("timerBox").textContent = `Waktu ${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+  if(left <= 0){ clearInterval(S.timer); finish("Waktu habis!"); }
+}
+
+function renderQ(){
+  const q = S.list[S.idx];
+  $("hearts").textContent = S.mode === "zone" ? "❤".repeat(S.hearts) + "♡".repeat(3 - S.hearts) : "";
+  $("qCount").textContent = `Soal ${S.idx+1} / ${S.list.length}`;
+  S.selected = []; S.checked = false;
+  const pass = q.p ? `<div class="passage">${PASS[q.p]}</div>` : "";
+  const hint = q.t === "PGK" ? "<p style='font-size:13px;color:var(--muted);'>Pilih semua jawaban yang benar.</p>" : "";
+  $("qBox").innerHTML = `${pass}
+    <p style="font-size:13px;color:var(--muted);">Level ${q.lv} | ${q.t} | Kisi-kisi no. ${q.n}</p>
+    <div class="question">${q.q}</div>${hint}
+    <div id="opts">${q.o.map((o,i)=>`<button class="opt" data-i="${i}">${String.fromCharCode(65+i)}. ${o}</button>`).join("")}</div>`;
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => pick(+b.dataset.i));
+  $("fbBox").innerHTML = "";
+  $("checkBtn").classList.remove("hidden");
+  $("checkBtn").disabled = true;
+  $("nextBtn").classList.add("hidden");
+}
+
+function pick(i){
+  if(S.checked) return;
+  const q = S.list[S.idx];
+  if(q.t === "PG"){ S.selected = [i]; }
+  else {
+    S.selected = S.selected.includes(i) ? S.selected.filter(x=>x!==i) : [...S.selected, i];
+  }
+  document.querySelectorAll(".opt").forEach(b => b.classList.toggle("sel", S.selected.includes(+b.dataset.i)));
+  $("checkBtn").disabled = S.selected.length === 0;
+}
+
+function checkAnswer(){
+  if(S.checked) return;
+  S.checked = true;
+  const q = S.list[S.idx];
+  const sel = [...S.selected].sort().join(",");
+  const cor = [...q.ans].sort().join(",");
+  const ok = sel === cor;
+  S.score.total++;
+  S.answers.push({q, ok});
+  if(ok){ S.score.ok++; S.xp += 10; } else if(S.mode === "zone"){ S.hearts--; }
+  document.querySelectorAll(".opt").forEach(b => {
+    const i = +b.dataset.i;
+    if(q.ans.includes(i)) b.classList.add("right");
+    else if(S.selected.includes(i)) b.classList.add("wrong");
+    b.disabled = true;
+  });
+  $("fbBox").innerHTML = `<div class="feedback ${ok?"good":"bad"}"><b>${ok?"Benar!":"Belum tepat."}</b> ${q.fb}</div>`;
+  $("hearts").textContent = S.mode === "zone" ? "❤".repeat(Math.max(0,S.hearts)) + "♡".repeat(Math.max(0,3 - S.hearts)) : "";
+  $("hudXp").textContent = S.xp;
+  $("checkBtn").classList.add("hidden");
+  $("nextBtn").classList.remove("hidden");
+  $("nextBtn").textContent = (S.idx + 1 < S.list.length) ? "Lanjut" : "Lihat Hasil";
+  if(S.mode === "zone" && S.hearts <= 0){ setTimeout(() => finish("Nyawa habis. Coba lagi, kamu pasti bisa!"), 900); }
+}
+
+function nextQuestion(){
+  if(S.mode === "zone" && S.hearts <= 0){ finish("Nyawa habis. Coba lagi!"); return; }
+  if(S.idx + 1 < S.list.length){ S.idx++; renderQ(); }
+  else finish("Selesai!");
+}
+
+function finish(headline){
+  clearInterval(S.timer);
+  const passed = S.mode === "zone" ? (S.hearts > 0 && S.score.ok === S.list.length) : true;
+  if(S.mode === "zone" && passed){ S.done[S.zone] = true; S.xp += 50; }
+  if(S.mode === "zone" && !passed){ /* tidak lulus, zona tetap terbuka */ }
+  $("hudXp").textContent = S.xp;
+
+  const byZone = {}, byLv = {LOTS:[0,0],MOTS:[0,0],HOTS:[0,0]};
+  S.answers.forEach(a => {
+    const zid = a.q.z; byZone[zid] = byZone[zid] || [0,0];
+    byZone[zid][1]++; if(a.ok) byZone[zid][0]++;
+    byLv[a.q.lv][1]++; if(a.ok) byLv[a.q.lv][0]++;
+  });
+  const pct = (a,b) => b ? Math.round(a/b*100) : 0;
+  const zoneRows = Object.keys(byZone).map(zid => {
+    const z = ZONES.find(x=>x.id===zid); const [ok,t] = byZone[zid];
+    return `<div class="res-row"><span>${z.name}</span><span>${ok}/${t} (${pct(ok,t)}%)</span></div>`;
+  }).join("");
+  const lvRows = LVS.map(l => `<div class="res-row"><span>${l}</span><span>${byLv[l][0]}/${byLv[l][1]} (${pct(byLv[l][0],byLv[l][1])}%)</span></div>`).join("");
+
+  $("resTitle").textContent = headline;
+  $("resBody").innerHTML = `
+    <p>Pemain: <b>${S.name}</b> | Mode: <b>${S.mode === "boss" ? "Boss Ujian Tiruan" : "Zona " + ZONES.find(x=>x.id===S.zone).name}</b></p>
+    <p>Skor: <b>${S.score.ok} benar dari ${S.score.total} soal</b> | Total XP: <b>${S.xp}</b></p>
+    ${S.mode === "zone" ? `<p>${passed ? "Zona selesai! Zona berikutnya terbuka." : "Zona belum selesai. Ulangi untuk membuka zona berikutnya."}</p>` : ""}
+    <h2>Per Zona</h2>${zoneRows || "<p>Belum ada jawaban.</p>"}
+    <h2>Per Level</h2>${lvRows}
+    <div class="bar"><div style="width:${pct(S.score.ok, S.score.total)}%"></div></div>
+    <p style="font-size:13px;color:var(--muted);">Soal ini perkiraan dari A.B.W, bukan soal asli PSAS. Jika tidak mirip, mohon jangan disalahkan.</p>`;
+  show("scrResult");
+}
+
+/* ========== SOUND (Web Audio API bawaan browser, tanpa file luar) ========== */
+let AC = null, sfxOn = true, musicOn = false, musicTimer = null, mi = 0;
+function actx(){
+  if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if(AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, vol, when){
+  const c = actx(), t0 = c.currentTime + (when || 0);
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type || "triangle"; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol || 0.1, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(c.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const SFX_OLD = {
+  tap(){ if(sfxOn) tone(660, 0.06, "triangle", 0.1); },
+  pop(){ if(sfxOn) tone(520, 0.07, "sine", 0.1); },
+  ok(){ if(sfxOn){ tone(523,0.12,"triangle",0.15,0); tone(659,0.12,"triangle",0.15,0.1); tone(784,0.22,"triangle",0.15,0.2); } },
+  bad(){ if(sfxOn){ tone(220,0.25,"sawtooth",0.1,0); tone(180,0.3,"sawtooth",0.1,0.15); } },
+  win(){ if(sfxOn){ [523,659,784,1047].forEach((f,i)=>tone(f,0.25,"triangle",0.16,i*0.13)); } },
+  lose(){ if(sfxOn){ [392,330,262].forEach((f,i)=>tone(f,0.3,"sawtooth",0.1,i*0.22)); } }
+};
+const NOTES = [262, 330, 392, 523, 392, 330, 294, 349];
+function musicStep(){ tone(NOTES[mi % NOTES.length] / 2, 0.35, "triangle", 0.03); mi++; }
+function toggleMusic(){
+  musicOn = !musicOn;
+  $("muteBtn").textContent = "Musik: " + (musicOn ? "On" : "Off");
+  if(musicOn){ actx(); musicTimer = setInterval(musicStep, 400); }
+  else clearInterval(musicTimer);
+}
+function toggleSfx(){
+  sfxOn = !sfxOn;
+  $("sfxBtn").textContent = "SFX: " + (sfxOn ? "On" : "Off");
+  if(sfxOn) SFX.tap();
+}
+
+/* Wrap fungsi game agar ada suara dan progress */
+const _pick = pick;
+pick = function(i){ if(!S.checked) SFX.pop(); _pick(i); };
+
+const _check = checkAnswer;
+checkAnswer = function(){
+  if(S.checked) return;
+  _check();
+  const last = S.answers[S.answers.length - 1];
+  if(last) (last.ok ? SFX.ok : SFX.bad)();
+};
+
+const _next = nextQuestion;
+nextQuestion = function(){ SFX.tap(); _next(); };
+
+const _openZone = openZone;
+openZone = function(z){ SFX.tap(); _openZone(z); };
+
+const _startBattle = startBattle;
+startBattle = function(){ SFX.tap(); _startBattle(); };
+
+const _startBoss = startBoss;
+startBoss = function(){ SFX.tap(); _startBoss(); };
+
+const _startGame = startGame;
+startGame = function(){ SFX.tap(); _startGame(); };
+
+const _render = renderQ;
+renderQ = function(){
+  _render();
+  const pct = Math.round(S.idx / S.list.length * 100);
+  $("progFill").style.width = pct + "%";
+};
+
+const _finish = finish;
+finish = function(h){
+  _finish(h);
+  if(S.mode === "zone") (S.done[S.zone] ? SFX.win : SFX.lose)();
+  else (h === "Waktu habis!" ? SFX.lose : SFX.win)();
+};
+
+/* ===== SOUND ENGINE (layer-based) ===== */
+const PRESETS = {
+  "Klik":[{type:"sine",f1:900,f2:500,dur:.05,attack:.002,vol:.35}],
+  "Benar":[{type:"triangle",f1:523,f2:523,dur:.12,attack:.005,vol:.3},{type:"triangle",f1:659,f2:659,dur:.12,attack:.005,vol:.3,delay:.1},{type:"triangle",f1:784,f2:784,dur:.25,attack:.005,vol:.3,delay:.2},{type:"sine",f1:1568,f2:1568,dur:.2,attack:.005,vol:.12,delay:.2}],
+  "Salah":[{type:"sawtooth",f1:300,f2:120,dur:.3,attack:.01,vol:.25},{type:"noise",dur:.25,attack:.005,vol:.25,noise:.9,cutoff:800}],
+  "Coin":[{type:"square",f1:988,f2:988,dur:.08,attack:.003,vol:.2},{type:"square",f1:1319,f2:1319,dur:.25,attack:.003,vol:.2,delay:.08}],
+  "Power-up":[{type:"square",f1:300,f2:1500,dur:.4,attack:.01,vol:.18},{type:"triangle",f1:600,f2:2000,dur:.4,attack:.01,vol:.18}],
+  "Ledakan":[{type:"noise",dur:.6,attack:.002,vol:.5,noise:1,cutoff:1200},{type:"sine",f1:180,f2:40,dur:.5,attack:.005,vol:.5}],
+  "Menang":[{type:"square",f1:523,f2:523,dur:.15,attack:.005,vol:.18},{type:"square",f1:659,f2:659,dur:.15,attack:.005,vol:.18,delay:.15},{type:"square",f1:784,f2:784,dur:.15,attack:.005,vol:.18,delay:.3},{type:"square",f1:1047,f2:1047,dur:.5,attack:.005,vol:.18,delay:.45},{type:"triangle",f1:262,f2:262,dur:.7,attack:.01,vol:.2,delay:.45}],
+  "Kalah":[{type:"sawtooth",f1:392,f2:392,dur:.3,attack:.01,vol:.2},{type:"sawtooth",f1:330,f2:330,dur:.3,attack:.01,vol:.2,delay:.25},{type:"sawtooth",f1:262,f2:200,dur:.6,attack:.01,vol:.2,delay:.5}],
+  "Boss":[{type:"sawtooth",f1:110,f2:55,dur:.8,attack:.02,vol:.35},{type:"noise",dur:.8,attack:.02,vol:.3,noise:.7,cutoff:500},{type:"square",f1:220,f2:220,dur:.3,attack:.01,vol:.15,delay:.6}]
+};
+function playLayer(p, base){
+  const c = actx(), t0 = base + (p.delay || 0), vol = (p.vol == null ? 0.3 : p.vol);
+  const master = c.createGain(); master.gain.value = vol; master.connect(c.destination);
+  const atk = Math.max(0.003, p.attack || 0.01);
+  if(p.type !== "noise"){
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = p.type; o.frequency.setValueAtTime(p.f1, t0);
+    if(p.f2 !== p.f1) o.frequency.exponentialRampToValueAtTime(Math.max(30, p.f2), t0 + p.dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(1, t0 + atk); g.gain.exponentialRampToValueAtTime(0.0001, t0 + p.dur);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + p.dur + 0.05);
+  }
+  if(p.type === "noise" || p.noise > 0){
+    const len = Math.ceil(c.sampleRate * p.dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = p.cutoff || 3000;
+    const ng = c.createGain(), amt = p.type === "noise" ? (p.noise || 1) : p.noise;
+    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(Math.max(0.001, amt), t0 + atk); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + p.dur);
+    src.connect(f); f.connect(ng); ng.connect(master); src.start(t0); src.stop(t0 + p.dur + 0.05);
+  }
+}
+function playSeq(layers){ const c = actx(); layers.forEach(l => playLayer(l, c.currentTime)); }
+const SFX = {
+  tap(){ if(sfxOn) playSeq(PRESETS["Klik"]); },
+  pop(){ if(sfxOn) playSeq(PRESETS["Klik"]); },
+  ok(){ if(sfxOn) playSeq(PRESETS["Benar"]); },
+  bad(){ if(sfxOn) playSeq(PRESETS["Salah"]); },
+  win(){ if(sfxOn) playSeq(PRESETS["Menang"]); },
+  lose(){ if(sfxOn) playSeq(PRESETS["Kalah"]); },
+  zone(){ if(sfxOn) playSeq(PRESETS["Power-up"]); },
+  boss(){ if(sfxOn) playSeq(PRESETS["Boss"]); }
+};
+
+/* ===== BACKGROUND THEMES per zona & boss ===== */
+const THEMES = {
+  map:{"--sky1":"#2a6fd1","--sky2":"#6fc3ff","--sky3":"#b8ecc0","--ground":"#6cc26a","--mtn1":"#4e8f5b","--mtn2":"#3a7a48","--mtn3":"#2f6a3c","--tree":"#1f4f2b","--sunA":"#fff9c4","--sunB":"#ffd23f","--sunGlow":"rgba(255,236,140,.45)","--cloud":"#ffffff","--star":"0"},
+  opini:{"--sky1":"#1e88e5","--sky2":"#64b5f6","--sky3":"#c8f0ff","--ground":"#66bb6a","--mtn1":"#4e8f5b","--mtn2":"#3a7a48","--mtn3":"#2f6a3c","--tree":"#1f4f2b","--sunA":"#fff9c4","--sunB":"#ffd23f","--sunGlow":"rgba(255,236,140,.45)","--cloud":"#ffffff","--star":"0"},
+  membaca:{"--sky1":"#ff8a65","--sky2":"#ffcc80","--sky3":"#fff3d6","--ground":"#aed581","--mtn1":"#c46a4f","--mtn2":"#a85a45","--mtn3":"#8e4b3a","--tree":"#5d3424","--sunA":"#fff8e1","--sunB":"#ffb74d","--sunGlow":"rgba(255,183,77,.55)","--cloud":"#fff6ee","--star":"0"},
+  urutan:{"--sky1":"#4fc3f7","--sky2":"#b3e5fc","--sky3":"#dcedc8","--ground":"#43a047","--mtn1":"#2e7d32","--mtn2":"#1b5e20","--mtn3":"#145218","--tree":"#0d3b14","--sunA":"#fffde7","--sunB":"#ffeb3b","--sunGlow":"rgba(255,235,59,.45)","--cloud":"#ffffff","--star":"0"},
+  klausa:{"--sky1":"#3a1c71","--sky2":"#d76d77","--sky3":"#ffaf7b","--ground":"#3b2148","--mtn1":"#4a2a5e","--mtn2":"#362046","--mtn3":"#2a1737","--tree":"#1d1028","--sunA":"#ffe0b2","--sunB":"#ff7043","--sunGlow":"rgba(255,112,67,.5)","--cloud":"#f8c8dc","--star":"0.4"},
+  simple:{"--sky1":"#00897b","--sky2":"#4db6ac","--sky3":"#b2f2e6","--ground":"#1b7f74","--mtn1":"#0f5f58","--mtn2":"#0b4c46","--mtn3":"#083b37","--tree":"#052a27","--sunA":"#e0ffff","--sunB":"#7fffd4","--sunGlow":"rgba(127,255,212,.45)","--cloud":"#eafffb","--star":"0"},
+  penghubung:{"--sky1":"#f7971e","--sky2":"#ffd200","--sky3":"#fff3b0","--ground":"#8d6e1f","--mtn1":"#7a5c1e","--mtn2":"#634a17","--mtn3":"#4d3811","--tree":"#3a2a0b","--sunA":"#fffde7","--sunB":"#ffa000","--sunGlow":"rgba(255,160,0,.5)","--cloud":"#fff8e1","--star":"0"},
+  boss:{"--sky1":"#05010f","--sky2":"#1a0b2e","--sky3":"#3d0c2e","--ground":"#120318","--mtn1":"#220c33","--mtn2":"#1a0826","--mtn3":"#12061c","--tree":"#0a0312","--sunA":"#ffb3b3","--sunB":"#b71c1c","--sunGlow":"rgba(255,40,40,.45)","--cloud":"#3a3a5a","--star":"1"}
+};
+function applyTheme(id){
+  const t = THEMES[id] || THEMES.map, st = document.documentElement.style;
+  Object.keys(t).forEach(k => st.setProperty(k, t[k]));
+}
+
+/* ===== WRAPPERS: tema, suara, dan Sound Maker ===== */
+const _showMap = showMap;
+showMap = function(){ applyTheme("map"); _showMap(); };
+
+const _openZone2 = openZone;
+openZone = function(z){ applyTheme(z); _openZone2(z); };
+
+const _startBoss2 = startBoss;
+startBoss = function(){ applyTheme("boss"); SFX.boss(); _startBoss2(); };
+
+const _startBattle2 = startBattle;
+startBattle = function(){ SFX.zone(); _startBattle2(); };
+
+
+/* ===== SOUND EFFECT MAKER ===== */
+let SM_BOUND = false;
+const SM = { layers: [] };
+function smCur(){
+  return { type:$("pType").value, f1:+$("pF1").value, f2:+$("pF2").value, dur:+$("pDur").value,
+           attack:+$("pAtk").value, vol:+$("pVol").value, noise:+$("pNoise").value, cutoff:+$("pCut").value, delay:+$("pDelay").value };
+}
+function smJson(){ $("jsonOut").value = JSON.stringify(SM.layers.length ? SM.layers : [smCur()], null, 2); }
+function smPlayCurrent(){ actx(); playSeq([smCur()]); }
+function smAdd(){ SM.layers.push(smCur()); smRenderLayers(); smJson(); }
+function smPlayLayers(){ actx(); playSeq(SM.layers.length ? SM.layers : [smCur()]); }
+function smClear(){ SM.layers = []; smRenderLayers(); smJson(); }
+function smRemove(i){ SM.layers.splice(i,1); smRenderLayers(); smJson(); }
+function smRenderLayers(){
+  const box = $("layerList");
+  if(!SM.layers.length){ box.innerHTML = '<p style="color:var(--muted)">Belum ada lapisan.</p>'; return; }
+  box.innerHTML = SM.layers.map((l,i) =>
+    `<div class="layer"><span>#${i+1} ${l.type} ${l.f1}→${l.f2} Hz, ${l.dur}s, jeda ${l.delay}s</span><button class="btn alt" style="padding:4px 10px;font-size:12px;min-height:0;" onclick="smRemove(${i})">Hapus</button></div>`
+  ).join("");
+}
+function smCopy(){
+  const txt = $("jsonOut").value;
+  if(navigator.clipboard){ navigator.clipboard.writeText(txt).then(()=>alert("JSON disalin.")).catch(()=>alert("Salin manual dari kotak JSON.")); }
+  else { $("jsonOut").select(); alert("Salin manual dari kotak JSON."); }
+}
+function openSound(){
+  SFX.tap();
+  if(!SM_BOUND){
+    SM_BOUND = true;
+    ["pF1","pF2","pDur","pAtk","pVol","pNoise","pCut","pDelay"].forEach(id => {
+      const el = $(id), lab = $("v" + id.slice(1));
+      el.addEventListener("input", () => { lab.textContent = el.value; smJson(); });
+    });
+    $("pType").addEventListener("change", smJson);
+    const grid = $("presetGrid");
+    Object.keys(PRESETS).forEach(k => {
+      const b = document.createElement("button");
+      b.className = "btn alt"; b.textContent = k;
+      b.onclick = () => smLoadPreset(k);
+      grid.appendChild(b);
+    });
+  }
+  smRenderLayers(); smJson();
+  show("scrSound");
+}
+
+function exitBattle(){
+  if(!confirm("Keluar dari battle? Progres battle ini tidak disimpan.")) return;
+  clearInterval(S.timer);
+  SFX.tap();
+  showMap();
+}
+
+function smRenderLayers(){
+  const box = $("layerList");
+  if(!SM.layers.length){ box.innerHTML = '<p style="color:var(--muted)">Belum ada lapisan. Pilih preset atau atur di atas lalu tekan "Tambah ke Efek".</p>'; return; }
+  const fld = (i,l,k,min,max,step,label) =>
+    `<label class="fld">${label}<input type="number" min="${min}" max="${max}" step="${step}" value="${l[k]}" onchange="smUpdate(${i},'${k}',this.value)"></label>`;
+  box.innerHTML = SM.layers.map((l,i) => `
+    <div class="layerEd">
+      <div class="layerHead"><b>Lapisan ${i+1}</b>
+        <span>
+          <button class="btn alt sm" onclick="smPlayOne(${i})">Dengar</button>
+          <button class="btn alt sm" onclick="smMove(${i},-1)">Naik</button>
+          <button class="btn alt sm" onclick="smMove(${i},1)">Turun</button>
+          <button class="btn alt sm" onclick="smRemove(${i})">Hapus</button>
+        </span>
+      </div>
+      <div class="grid2">
+        <label class="fld">Gelombang
+          <select onchange="smUpdate(${i},'type',this.value)">
+            ${["sine","square","triangle","sawtooth","noise"].map(t => `<option value="${t}" ${t===l.type?"selected":""}>${t}</option>`).join("")}
+          </select></label>
+        ${fld(i,l,"f1",20,4000,1,"Nada awal (Hz)")}
+        ${fld(i,l,"f2",20,4000,1,"Nada akhir (Hz)")}
+        ${fld(i,l,"dur",0.02,3,0.01,"Durasi (detik)")}
+        ${fld(i,l,"attack",0.001,0.5,0.001,"Attack (detik)")}
+        ${fld(i,l,"vol",0,1,0.01,"Volume (0-1)")}
+        ${fld(i,l,"noise",0,1,0.01,"Campur desis (0-1)")}
+        ${fld(i,l,"cutoff",100,10000,10,"Filter (Hz)")}
+        ${fld(i,l,"delay",0,3,0.01,"Jeda (detik)")}
+      </div>
+    </div>`).join("");
+}
+function smUpdate(i,k,v){
+  if(k === "type"){ SM.layers[i].type = v; }
+  else { const n = parseFloat(v); if(isNaN(n)) return; SM.layers[i][k] = n; }
+  smJson();
+}
+function smMove(i,d){
+  const j = i + d;
+  if(j < 0 || j >= SM.layers.length) return;
+  [SM.layers[i], SM.layers[j]] = [SM.layers[j], SM.layers[i]];
+  smRenderLayers(); smJson();
+}
+function smPlayOne(i){ actx(); playSeq([SM.layers[i]]); }
+function smLoadPreset(k){
+  actx();
+  SM.layers = PRESETS[k].map(l => ({ type:l.type, f1:l.f1||0, f2:l.f2||0, dur:l.dur, attack:l.attack||0.01,
+    vol:(l.vol==null?0.3:l.vol), noise:l.noise||0, cutoff:l.cutoff||3000, delay:l.delay||0 }));
+  smRenderLayers(); smJson();
+  playSeq(SM.layers);
+}
+</script>
+</body>
+</html>
